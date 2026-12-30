@@ -12,10 +12,11 @@ A Blender add-on that turns **photos or a line of text into textured 3D models**
 - **From text.** Describe an object and get a model of it.
 - **Text hint.** Add a line of text to the photos and say what they don't show. What they do show stays as it is.
 - **Checked against your photos.** The add-on builds several rough shapes, goes on with the one whose outline fits your photos best, and tells you which photo doesn't fit.
+- **Round shapes and soft fur.** TRELLIS.2 makes round things out of flat facets, and fur out of thousands of single hairs that tear apart in a finished model. The add-on rounds the facets and gives fur one closed surface.
 - **Raw model for baking.** Keep the dense model next to the finished one, in the same place, ready for a normal map bake. With TRELLIS.2 it often has 5 to 15 million triangles.
 - **Fits itself to your PC.** It looks at the graphics card and the memory and picks settings that work. All of them can be changed by hand.
 
-**Version:** 1.3.0 · **Blender:** 5.2 and later · **System:** Windows 10 or 11, NVIDIA card with 6 GB or more · **License:** GPL-3.0-or-later, see [License](#license) for the parts it downloads
+**Version:** 1.4.0 · **Blender:** 5.2 and later · **System:** Windows 10 or 11, NVIDIA card with 6 GB or more · **License:** GPL-3.0-or-later, see [License](#license) for the parts it downloads
 
 ![Trellis UI in Blender: the panel with one picture, and the hourglass that TRELLIS.2 made of it in 6 minutes](images/in_blender.jpg)
 
@@ -29,6 +30,7 @@ A Blender add-on that turns **photos or a line of text into textured 3D models**
 - [From text](#from-text)
 - [Text hint](#text-hint)
 - [TRELLIS or TRELLIS.2](#trellis-or-trellis2)
+- [Round shapes and fur](#round-shapes-and-fur)
 - [Settings](#settings)
 - [Fewer mistakes, more quality](#fewer-mistakes-more-quality)
 - [Files](#files)
@@ -61,7 +63,7 @@ Both models share 4 GB of downloads, so TRELLIS and TRELLIS.2 at 1024 together a
 
 ## Installation
 
-1. Download `trellis_ui-1.3.0.zip` from the [latest release](https://github.com/IuriiKruglov/TrellisUI/releases/latest). Don't unpack it.
+1. Download the zip from the [latest release](https://github.com/IuriiKruglov/TrellisUI/releases/latest). Don't unpack it.
 2. In Blender, open **Edit > Preferences > Get Extensions**, click the arrow at the top right, choose **Install from Disk…** and pick the zip.
 3. In the 3D View, press **N** and open the tab **Trellis**.
 4. Click **Download**. If Blender is set to work offline, the box offers **Allow Online Access** first. A stopped download goes on where it was.
@@ -121,11 +123,22 @@ The photos still lead. The add-on finds out from where every photo was taken, an
 | Raw model | about 400,000 triangles | 1 to 2 million triangles at 512, 5 to 15 million at 1024, in extreme cases more |
 | Materials | color | color, roughness, metal, opacity |
 | Time on a laptop RTX 3070 | 70 to 80 seconds | 1 minute at 512, 2.5 to 8 minutes at 1024, 6 minutes and more at 1536 |
-| Video memory, peak | 3 to 4 GB | 3.5 GB at 512, 4 to 7 GB at 1024 |
+| Video memory, peak | 3 to 4 GB | 3 GB at 512, 3.5 to 7 GB at 1024 |
 
 **Glass, water and the like** get a material of their own with opacity, so that a game engine draws only them as transparent. What lies behind the glass is kept: the sand in an hourglass, the fish in a bowl, the seats behind a canopy if the model has any.
 
 **Resolution** is the number of voxels along the longest edge. Very large and complex objects are computed at a slightly lower one, exactly as in the original. The log says so.
+
+## Round shapes and fur
+
+TRELLIS.2 builds round things the way a low-poly model does: a cushion, a nose or a fender is made of flat facets, and more triangles only copy the facets more exactly. Fur becomes thousands of single hairs, which tear into shards and holes when the triangles are reduced. The two buttons behind **Smooth** in the settings take care of that. Both are on from the start.
+
+![Before and after: sofa cushions made of flat facets become round, and a torn beard becomes one soft surface](images/smooth.jpg)
+
+- **Facets** makes round shapes round. Hard edges, seams, rivets and other details stay as they are. No point moves by more than two voxels, at resolution 1024 that is a five-hundredth of the longest edge. The raw model is rounded too, so a normal map baked from it stays smooth.
+- **Fur** gives fur one soft, closed surface without holes and single hairs. You still see the hairs in the color, and the raw model keeps every one of them for baking. Feathers, leaves and wires are left alone.
+
+Switch a button off if you want exactly what TRELLIS.2 made, for example the facets for a low-poly look.
 
 ## Settings
 
@@ -153,6 +166,7 @@ Switch it off to set everything by hand. The values of the preset stay as a star
 | Keep Loaded | TRELLIS only. The next run starts at once, about 5 GB of RAM stay occupied |
 | Seed | Another number gives another variant. The arrows button takes a new one for every run |
 | Shape Tries | How many rough shapes are built before the one that fits your photos best is chosen. Not with text alone, there is nothing to compare with |
+| Smooth | TRELLIS.2 only. **Facets** rounds shapes that are made of flat facets, **Fur** gives fur one soft surface, see [Round shapes and fur](#round-shapes-and-fur) |
 | Size | Longest edge of the model in the scene |
 | Keep Raw Model | Also keeps the dense model, see [Files](#files) |
 
@@ -175,7 +189,7 @@ All these models invent what the photos don't show. What helps, the most effecti
 | Best of five tries | 1.45 | |
 | 12, 25, 50 and 100 steps | 1.50, 1.45, 1.47 and 1.53, the differences are chance | |
 
-With TRELLIS.2, 30 steps instead of 12 gave another variant, not a better one. More **triangles** do help fine things like hair and fur, and a **4096 px** texture holds all the detail of the resolutions 1024 and 1536.
+With TRELLIS.2, 30 steps instead of 12 gave another variant, not a better one. More **triangles** do help fine things like leaves, spokes and chains, and a **4096 px** texture holds all the detail of the resolutions 1024 and 1536.
 
 For a baked asset, switch **Keep Raw Model** on, set **Triangles** to your budget and bake the normals from the raw model. Both objects have the same place and size.
 
@@ -206,6 +220,8 @@ Some things differ from the original code:
 - **Text hint.** Photo model and text model of TRELLIS work on the same rough shape. The difference between "with this text" and "without a text" is added to what the photo model says. Added everywhere, it also grew things in front of the object, where the photo clearly shows nothing. So in every step the add-on looks for the camera of every photo, finds the part of the shape that is hidden from it, and lets the text count fully only there.
 - **TRELLIS.2 with 8 GB.** The networks are the original ones, with the same numbers. They come one after the other from the disk into the video memory, and the sparse layers are written in plain PyTorch, in portions.
 - **The surface of TRELLIS.2.** Its raw surface has gaps and, in fur and hair, thousands of hidden inner walls. The original wraps a second skin around everything, on both sides of every wall. Here the add-on finds out how much daylight reaches every point, from 128 directions, and puts the surface between light and dark. That gives one layer that looks outwards everywhere, without anything that nobody can see.
+- **Facets.** The kinks between the facets of a round shape all bend the same way. Wrinkles, seams and rivets bend to and fro, and hard edges bend much more. The add-on measures that around every point, smooths the direction of the surface as far as it allows, and then moves the points until they fit.
+- **Fur.** Fur bends very tightly everywhere, and it grows on a body. The second part tells it from leaves, stems and wires. In fur, the add-on looks for holes from 64 directions and fills them up to their rim, like water in a hollow. Gaps between two things, like a beard and a coat, are open at one end, so they stay. Then everything that a small ball doesn't fit into is filled, and the rest is smoothed to one surface before the triangles are reduced.
 
 ## What gets downloaded
 
@@ -246,13 +262,13 @@ Everything in this README was measured on one laptop: RTX 3070 with 8 GB, Ryzen 
 |---|---|---|---|---|---|
 | Santa, four photos, two tries | TRELLIS | 2:18 | 2.6 GB | 0.4 million | 30,000 |
 | Rowing boat, from text | TRELLIS | 1:25 | 2.4 GB | 0.2 million | 29,998 |
-| Santa, one photo | TRELLIS.2, 512 | 1:04 | 3.5 GB | 1.3 million | 49,544 |
-| Santa, one photo | TRELLIS.2, 1024 | 2:39 | 3.8 GB | 5.5 million | 95,505 |
-| Santa, four photos | TRELLIS.2, 1024 | 5:01 | 4.3 GB | 4.7 million | 100,000 |
-| Santa, one photo | TRELLIS.2, 1536 | 6:16 | 5.6 GB | 12.9 million | 91,498 |
-| Hourglass, two tries | TRELLIS.2, 1024 | 6:07 | 5.2 GB | 9.6 million | 94,476 |
-| Walking tank | TRELLIS.2, 1024 | 7:34 | 7.2 GB | 14.5 million | 96,574 |
-| Fishbowl | TRELLIS.2, 1024 | about 20 minutes | 12 GB, a third of it in the RAM | 23.6 million | 93,508 |
+| Santa, one photo | TRELLIS.2, 512 | 1:06 | 2.9 GB | 1.2 million | 49,840 |
+| Santa, one photo | TRELLIS.2, 1024 | 2:45 | 3.8 GB | 5.5 million | 99,649 |
+| Santa, four photos | TRELLIS.2, 1024 | 5:10 | 3.3 GB | 4.5 million | 99,549 |
+| Santa, one photo | TRELLIS.2, 1536 | 6:43 | 5.3 GB | 12.9 million | 99,169 |
+| Hourglass, two tries | TRELLIS.2, 1024 | 5:59 | 5.2 GB | 9.6 million | 94,698 |
+| Walking tank | TRELLIS.2, 1024 | 7:39 | 6.8 GB | 14.5 million | 96,569 |
+| Fishbowl | TRELLIS.2, 1024 | 19:00 | 12 GB, a third of it in the RAM | 23.6 million | 85,586 |
 
 - The networks of TRELLIS.2 are written anew here. With the same input and the same random weights, every one of them gives exactly the same numbers as Microsoft's code.
 - TRELLIS.2 was run completely with nvdiffrast, diff-gaussian-rasterization and kaolin blocked.
@@ -266,12 +282,14 @@ Everything in this README was measured on one laptop: RTX 3070 with 8 GB, Ryzen 
 - The models are not made for exact dimensions. For engineering parts, use them as a reference to model on.
 - TRELLIS bakes the light of the photo into the color. TRELLIS.2 separates them better, not perfectly.
 - The topology is a dense triangle mesh. For a deforming character, retopologize it.
+- Fur is recognized by its shape. If something else is taken for fur, fine gravel for example, switch **Fur** off for that model.
 - With TRELLIS.2 every further photo adds to the time. Four photos take about twice as long as one.
 
 ## Changelog
 
 | Version | Changes |
 |---|---|
+| **1.4.0** | **Round shapes:** what TRELLIS.2 builds out of flat facets is round now, hard edges and details stay. **Soft fur:** fur gets one closed surface instead of thousands of hairs that left holes in the finished model. Two buttons switch both on and off |
 | **1.3.0** | **TRELLIS.2** with a switch in the panel, from 6 GB of video memory on: resolution 512, 1024 and 1536, color, roughness, metal and glass. **Models from text.** **Text hint** for what the photos don't show. Several photos no longer give a figure arms on both sides, because each photo counts only as far as it agrees with the main one. Finer cut-out from the full photo. Sharp edges stay sharp. Unwrapping dense models is 4 to 6 times faster. Up to 500 steps and 1,000,000 triangles. First public release |
 | **1.2.0** | Full precision, several rough shapes with a check against the photos, raw model, cleaning without holes |
 | **1.1.0** | Several photos |

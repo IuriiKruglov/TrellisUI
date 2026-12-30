@@ -6,7 +6,7 @@
 #
 # Usage (from anywhere, Python 3.11+, nothing to install):
 #   python packaging/build_release.py                 build and check
-#   python packaging/build_release.py --expect 1.3.0  also check that this is the version built
+#   python packaging/build_release.py --expect 1.4.0  also check that this is the version built
 #   python packaging/build_release.py --blender "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe"
 #                                                     also let Blender validate the zip
 #
@@ -29,8 +29,8 @@ ADDON = "trellis_ui"
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE, README, DIST = ROOT / ADDON, ROOT / "README.md", ROOT / "dist"
 NEEDED = {"__init__.py", "blender_manifest.toml", "engine.py", "worker.py", "prompt.py", "outline.py", "trellis2.py",
-          "skin.py", "mesh.py", "cube2mesh.py", "requirements.txt", "licenses/TRELLIS.txt", "licenses/TRELLIS.2.txt",
-          "licenses/CLIP.txt"}
+          "skin.py", "smooth.py", "mesh.py", "cube2mesh.py", "requirements.txt", "licenses/TRELLIS.txt",
+          "licenses/TRELLIS.2.txt", "licenses/CLIP.txt"}
 
 
 def fail(message):

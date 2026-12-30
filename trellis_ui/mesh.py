@@ -10,6 +10,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 ASIDE = 2                               # glass stands so far beside the rest while we work, so that nothing mixes
+HOLLOW = 1e-3                           # mean depth from which a surface that looks inwards is a hollow, not a sheet
 
 
 def connect(a, b, count):
@@ -77,16 +78,26 @@ def _rim(faces, count):
     return start[where], end[where]
 
 
-def close(vertices, faces, smallest=1e-5):
+def close(vertices, faces, hair=None, smallest=1e-5):
     """
     Remove loose parts with an area below `smallest`, for a model of size 1, and close all holes. Only glass stays open
-    where it ends. Returns the vertices, the new ones last, and the faces.
+    where it ends. hair: for every vertex the area up to which a loose part is a stray hair and goes as well, 0 where
+    there is no fur. Hollows inside of fur go too. Returns the vertices, the new ones last, and the faces.
     """
     count = len(vertices)
-    *_, normals = corners_and_normals(vertices, faces)
+    first, *_, normals = corners_and_normals(vertices, faces)
     parts, part = connect(np.r_[faces[:, 0], faces[:, 1]], np.r_[faces[:, 1], faces[:, 2]], count)
-    area = np.bincount(part[faces[:, 0]], np.linalg.norm(normals, axis=1) / 2, parts)
-    faces = faces[area[part[faces[:, 0]]] >= smallest]
+    own = part[faces[:, 0]]
+    area = np.bincount(own, np.linalg.norm(normals, axis=1) / 2, parts)
+    if hair is not None:
+        def mean(values):
+            return np.bincount(own, values, parts) / np.maximum(np.bincount(own, minlength=parts), 1)
+
+        middle = np.stack([mean(first[:, axis]) for axis in range(3)], 1).astype(first.dtype)
+        volume = np.bincount(own, np.einsum("nc,nc->n", first - middle[own], normals), parts) / 6
+        limit = mean(hair[faces[:, 0]])
+        area[(mean(hair[faces[:, 0]] > 0) > 0.5) & ((2 * volume < -HOLLOW * area) | (area < limit))] = 0
+    faces = faces[area[own] >= smallest]
 
     start, end = _rim(faces[vertices[faces[:, 0], 0] < ASIDE / 2], count)
     leaving, arriving = np.bincount(start, minlength=count), np.bincount(end, minlength=count)

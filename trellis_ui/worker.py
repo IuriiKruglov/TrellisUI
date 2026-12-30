@@ -607,26 +607,46 @@ class Engine:
             form, grid, parts = decoder(spread(shape, "shape"), places, edge)
         with Stage("Decoding the colors", *bar["colours"]), self.on_gpu(SECOND + "surface decoder") as (decoder,):
             values = (decoder(spread(surface, "tex"), places, edge, parts)[0].float() * 0.5 + 0.5).clamp(0, 1)
-        del parts
-        return self.finish_second(job, bar, form, grid, values)
+        result = [form, grid, values]
+        del parts, form, grid, values
+        return self.finish_second(job, bar, result)
 
-    def finish_second(self, job, bar, form, grid, values):
+    def finish_second(self, job, bar, result):
         """
-        From voxels to the finished model. form: 7 numbers for the surface in every voxel, values: colour, metal,
-        roughness and opacity.
+        From voxels to the finished model. result: a list with 7 numbers for the surface in every voxel, the grid of
+        the voxels, and their colour, metal, roughness and opacity. It is emptied, because nobody else may keep them:
+        they fill a large part of the video memory.
         """
         import mesh
         import numpy as np
         import skin
         import torch
+        form, grid, values = result
+        result.clear()
         with Stage("Finding the surface", *bar["skin"]) as stage:
             clear, values = skin.glass(values, grid), values.cpu().numpy()
             torch.cuda.empty_cache()
             if clear.any():
                 log("  there is glass, so what lies behind it is kept")
-            vertices, faces, voxel = (array.cpu().numpy() for array in skin.skin(form, grid, clear, step=stage.update))
+            shell, size = skin.Shell(form, grid, clear, step=stage.update), grid.size
+            del form, grid
+            vertices, faces, voxel = shell.surface()
         if not len(faces):
             raise UserError("TRELLIS.2 returned an empty model. Try another seed or a clearer image.")
+        cover = None
+        if job["facets"] or job["fur"]:
+            import smooth
+            with Stage("Smoothing", *bar["smooth"]):
+                try:
+                    vertices, cover = smooth.improve(shell, vertices, faces, job["facets"], job["fur"])
+                except torch.cuda.OutOfMemoryError:
+                    log("  not enough video memory for that, so the model stays as TRELLIS.2 made it")
+                if cover:
+                    log("  there is fur: the finished model gets a soft cover instead of single hairs")
+                    cover = [array.cpu().numpy() for array in cover]
+        del shell
+        vertices, faces, voxel = (array.cpu().numpy() for array in (vertices, faces, voxel))
+        torch.cuda.empty_cache()
         with Stage("Cleaning the mesh", *bar["clean"]):
             values = mesh.fill(values[voxel], voxel >= 0, faces)                   # points in gaps have no voxel
             old, (vertices, faces) = len(vertices), mesh.close(vertices, faces)
@@ -635,12 +655,11 @@ class Engine:
             log(f"  raw model: {len(faces):,} triangles")
             if job["raw"]:
                 self.save_raw(job["output"], vertices, faces, values)
-            low, low_faces = mesh.reduce(vertices, faces, job["triangles"])
+            low, low_faces = mesh.reduce(*(mesh.close(*cover) if cover else (vertices, faces)), job["triangles"])
         with Stage(f"Unwrapping {len(low_faces):,} triangles", *bar["unwrap"]):
             split = mesh.unwrap(low, low_faces)
         with Stage("Texture", *bar["bake"]):
-            texture, material = self.paint(low, low_faces, split, vertices, faces, values, 1 / grid.size,
-                                           job["texture"])
+            texture, material = self.paint(low, low_faces, split, vertices, faces, values, 1 / size, job["texture"])
         return low, low_faces, split, texture, material
 
     @staticmethod
@@ -656,7 +675,7 @@ class Engine:
             seconds = dict(start=9, photos=1.5 * photos, read=4, rough=steps * job["tries"] * 0.3 * (photos + 0.75),
                            shape=4 + steps * 0.4 * calls, finer=(6 + steps * 3 * calls) * fine,
                            surface=4 + steps * (0.4 + 3 * fine) * (calls - 0.75), decode=2 + 3 * fine,
-                           colours=2 + 2 * fine, skin=4 + 6 * fine, clean=4 + 15 * fine,
+                           colours=2 + 2 * fine, skin=4 + 6 * fine, smooth=2 + 5 * fine, clean=4 + 15 * fine,
                            unwrap=2 + job["triangles"] / 25_000, bake=10, save=3)
         else:
             text = (1.6 if not photos else 1.2) * bool(job["prompt"])
@@ -931,6 +950,7 @@ def check(home):
     def meshes():
         import mesh
         import skin
+        import smooth
         import trellis2
         corners = torch.cartesian_prod(*[torch.arange(33)] * 3)
         dark = ((corners > 8) & (corners < 24)).all(1).reshape(33, 33, 33).cuda()           # a box
@@ -939,7 +959,9 @@ def check(home):
         around = around[tuple(places.T)]
         cut = around[:, [3, 5, 6]] != around[:, 7:]                                         # as the decoder gives them
         values = torch.cat([torch.zeros_like(cut), cut * 2.0 - 1, torch.zeros_like(cut[:, :1])], 1)
-        vertices, faces, _ = skin.skin(values, trellis2.Grid(places.int(), 32), directions=16)
+        shell = skin.Shell(values, trellis2.Grid(places.int(), 32), directions=16)
+        vertices, faces, _ = shell.surface()
+        vertices, _ = smooth.improve(shell, vertices, faces, True, True)
         vertices, faces = mesh.reduce(*mesh.close(vertices.cpu().numpy(), faces.cpu().numpy()), 500)
         assert 0 < len(faces) <= 500 and len(mesh.unwrap(vertices, faces)[1]) == len(faces)
         return "mesh tools"

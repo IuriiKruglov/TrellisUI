@@ -346,7 +346,7 @@ def settings_of(props):
     by_text = props.source == 'TEXT'                   # then there is no photo to choose a rough shape by
     strength = props.prompt_strength if by_text else props.hint_strength
     return dict(settings, prompt=text_of(props), text_guidance=strength, tries=1 if by_text else props.tries,
-                seed=props.seed, size=props.size, raw=props.raw)
+                seed=props.seed, size=props.size, raw=props.raw, facets=props.facets, fur=props.fur)
 
 
 def describe(settings, photos):
@@ -621,11 +621,20 @@ class TRELLIS_PG_settings(bpy.types.PropertyGroup):
         name="Shape Tries", default=2, min=1, max=12, soft_max=6,
         description="TRELLIS builds this many rough shapes and goes on with the one whose outline fits the photos "
                     "best. That sorts out bad shapes, but each try takes time")
+    facets: BoolProperty(
+        name="Smooth Facets", default=True,
+        description="TRELLIS.2 builds round shapes out of flat facets, like a low-poly model. This makes them round. "
+                    "Hard edges, seams and small details stay")
+    fur: BoolProperty(
+        name="Smooth Fur", default=True,
+        description="Give fur one soft, closed surface instead of thousands of single hairs, which would tear when the "
+                    "triangles are reduced. The raw model keeps all hairs")
     size: FloatProperty(name="Size", default=1.0, min=0.001, soft_max=100, unit='LENGTH',
                         description="Largest dimension of the model in the scene")
     raw: BoolProperty(name="Keep Raw Model", default=False,
-                      description="Also save the model as TRELLIS made it: about 400,000 triangles, no texture. In "
-                                  "the scene it is a hidden object with the same place and size, ready for baking")
+                      description="Also save the dense model that the finished one is made from: about 400,000 "
+                                  "triangles from TRELLIS, many millions from TRELLIS.2. In the scene it is a hidden "
+                                  "object with the same place and size, ready for baking")
 
 
 class TrellisPreferences(bpy.types.AddonPreferences):
@@ -1017,6 +1026,10 @@ class TRELLIS_PT_settings(TrellisPanel, bpy.types.Panel):
         row.prop(props, "random_seed", text="", icon='FILE_REFRESH')
         if props.source == 'PHOTOS':
             column.prop(props, "tries")
+        if is_second(props):
+            row = column.row(align=True, heading="Smooth")
+            row.prop(props, "facets", text="Facets", toggle=True)
+            row.prop(props, "fur", text="Fur", toggle=True)
         column.prop(props, "size")
         column.prop(props, "raw")
 
